@@ -256,7 +256,13 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", handleRecoveryLink);
+  document.addEventListener("DOMContentLoaded", () => {
+    if (sessionStorage.getItem("mc_access_denied") === "1") {
+      sessionStorage.removeItem("mc_access_denied");
+      showError("Esta cuenta no tiene acceso al panel de Megacubiertas.");
+    }
+    void handleRecoveryLink();
+  });
 
   function showError(msg) {
     const el = document.getElementById("errorMsg");

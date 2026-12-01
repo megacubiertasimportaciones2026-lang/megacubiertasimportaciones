@@ -21,8 +21,9 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
+  <link rel="stylesheet" href="admin-equipo.css?v=1">
 </head>
-<body>
+<body class="mc-panel-verificando">
 
 <script>
 // Verificar autenticación con Supabase Auth.
@@ -41,9 +42,22 @@
       window.location.href = 'login.html';
       return;
     }
+    const { data: role, error: roleError } = await client.rpc('mc_staff_role');
+    if (roleError) throw roleError;
+    if (!['owner', 'support', 'editor'].includes(role)) {
+      sessionStorage.removeItem('mc_admin_session');
+      sessionStorage.setItem('mc_access_denied', '1');
+      localStorage.removeItem('mc_auth');
+      localStorage.removeItem('mc_user_email');
+      await client.auth.signOut();
+      window.location.replace('login.html');
+      return;
+    }
+    window.__MC_STAFF_ROLE__ = role;
     localStorage.setItem('mc_user_email', data.session.user.email || '');
     localStorage.setItem('mc_auth', (Date.now() + (8 * 60 * 60 * 1000)).toString());
-    window.dispatchEvent(new CustomEvent('mc-auth-ready', { detail: { email: data.session.user.email || '' } }));
+    document.body.classList.remove('mc-panel-verificando');
+    window.dispatchEvent(new CustomEvent('mc-auth-ready', { detail: { email: data.session.user.email || '', role } }));
   } catch (e) {
     localStorage.removeItem('mc_auth');
     window.location.href = 'login.html';
@@ -85,9 +99,28 @@
   <button class="tab-main" onclick="showMainTab('misionvision')">🎯 Misión & Visión</button>
   <button class="tab-main" onclick="showMainTab('tema')">🎨 Tema & Colores</button>
   <button class="tab-main" onclick="showMainTab('catalogo')">📚 Catálogo Digital</button>
+  <button id="mc-calculator-open" class="tab-main" type="button" hidden>Calculadora preliquidación</button>
+  <button id="mc-team-open" class="tab-main" type="button" onclick="showMainTab('equipo')" hidden>Usuarios</button>
 </div>
 
 <main class="admin-main">
+
+  <section id="tab-equipo" class="admin-section hidden" aria-labelledby="mc-team-title">
+    <div class="section-top">
+      <div>
+        <h2 id="mc-team-title">Usuarios</h2>
+        <p class="sub">Añade editores para gestionar productos, contenido y catálogo.</p>
+      </div>
+    </div>
+    <form id="mc-team-form" class="mc-team-form">
+      <label>Nombre<input name="name" autocomplete="off" required maxlength="100"></label>
+      <label>Correo electrónico<input name="email" type="email" autocomplete="off" required maxlength="250"></label>
+      <label>Contraseña inicial<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" placeholder="Mínimo 12 caracteres"></label>
+      <button class="btn-add" type="submit">Crear usuario</button>
+    </form>
+    <p id="mc-team-status" class="mc-team-status" role="status" aria-live="polite"></p>
+    <ul id="mc-team-list" class="mc-team-list" aria-label="Equipo de la página"></ul>
+  </section>
 
   <!-- PRODUCTOS -->
   <section id="tab-productos" class="admin-section">
@@ -744,8 +777,7 @@ async function doLogout(){
 }
 
 function initSupportTools(){
-  var email = (localStorage.getItem("mc_user_email") || "").toLowerCase();
-  if (email && email !== CLIENT_ADMIN_EMAIL) {
+  if (window.__MC_STAFF_ROLE__ === 'support') {
     var btn = document.getElementById("supportResetBtn");
     var sep = document.querySelector(".support-sep");
     if (btn) btn.style.display = "inline-flex";
@@ -754,6 +786,7 @@ function initSupportTools(){
 }
 
 async function sendClientPasswordReset(){
+  if (window.__MC_STAFF_ROLE__ !== 'support') return;
   if (!confirm("¿Enviar correo de recuperación al cliente?")) return;
   try {
     var client = window.__MC_AUTH_CLIENT__;
@@ -779,5 +812,14 @@ setTimeout(initSupportTools, 1200);
 </script>
 <script src="datos.js"></script>
 <script src="admin.js"></script>
+<dialog id="mc-calculator" aria-labelledby="mc-calculator-title">
+  <div class="mc-calculator-bar">
+    <h2 id="mc-calculator-title">Calculadora preliquidación</h2>
+    <button type="button" id="mc-calculator-close" class="btn-add">Cerrar calculadora</button>
+  </div>
+  <p id="mc-calculator-status" role="status"></p>
+  <div id="mc-calculator-content"></div>
+</dialog>
+<script src="admin-equipo.js?v=1"></script>
 </body>
 </html>
